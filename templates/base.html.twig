@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}FloFlix{% endblock %}</title>
+
+    {% block stylesheets %}
+        <link rel="stylesheet" href="/css/app.css">
+        <style>
+            /* Hide body content immediately to prevent FOUC */
+            body:not(.loaded) > *:not(.splash-screen):not(.page-loader) {
+                opacity: 0;
+                transition: opacity 0.5s ease-in;
+            }
+            body.loaded > *:not(.splash-screen):not(.page-loader) {
+                opacity: 1;
+            }
+            /* If animation already shown, show content immediately */
+            html.animation-already-shown body > *:not(.splash-screen):not(.page-loader) {
+                opacity: 1 !important;
+            }
+            html.animation-already-shown .splash-screen {
+                display: none !important;
+            }
+            /* Never block scroll - always allow scrolling */
+            body, html {
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+            }
+            /* Force scroll enabled after page load */
+            body.loaded, html.loaded {
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+            }
+            /* Ensure page loader never blocks scroll */
+            .page-loader {
+                pointer-events: none;
+            }
+            .page-loader ~ * {
+                pointer-events: auto;
+            }
+
+        </style>
+        <script>
+            // Suppress 404 errors for assets (normal in development)
+            (function() {
+                const originalError = console.error;
+                console.error = function(...args) {
+                    const message = args.join(' ');
+                    // Ignore 404 errors for assets
+                    if (message.includes('404') && (message.includes('/assets/') || message.includes('.js') || message.includes('.css') || message.includes('favicon'))) {
+                        return; // Don't log these errors
+                    }
+                    originalError.apply(console, args);
+                };
+            })();
+
+            // Check immediately if animation was already shown to avoid FOUC
+            (function() {
+                if (sessionStorage.getItem('floflix-animation-shown') === 'true') {
+                    if (document.documentElement) {
+                        document.documentElement.classList.add('animation-already-shown');
+                    }
+                    // Wait for body to exist
+                    if (document.body) {
+                        document.body.classList.add('loaded');
+                    } else {
+                        document.addEventListener('DOMContentLoaded', function() {
+                            if (document.body) {
+                                document.body.classList.add('loaded');
+                            }
+                        });
+                    }
+                }
+            })();
+        </script>
+    {% endblock %}
+
+    {% block javascripts %}
+        {# Importmap disabled - causes 404 errors #}
+    {% endblock %}
+</head>
+<body>
+    {# Netflix-style Logo Animation #}
+    <div class="splash-screen" id="splashScreen" data-animation-shown="false">
+        <div class="splash-logo">
+            <span class="logo-text">FloFlix</span>
+        </div>
+    </div>
+
+    <script>
+        // Hide splash immediately if already shown (before any rendering)
+        (function() {
+            if (sessionStorage.getItem('floflix-animation-shown') === 'true') {
+                var splash = document.getElementById('splashScreen');
+                if (splash) splash.style.display = 'none';
+            }
+        })();
+    </script>
+
+    {# Loading Spinner #}
+    <div class="page-loader" id="pageLoader" style="display: none;">
+        <div class="loader-content">
+            <div class="loader-logo-container">
+                <div class="loader-spinner"></div>
+                <h1 class="loader-logo">FloFlix</h1>
+            </div>
+        </div>
+    </div>
+
+    {% block header %}
+        {% set navLinks = [
+            {'route': 'app_home', 'label': 'Accueil'},
+            {'route': 'app_movies', 'label': 'Films'},
+            {'route': 'app_tv_shows', 'label': 'Séries'},
+            {'route': 'app_anime', 'label': 'Animé'}
+        ] %}
+        {% if app.user %}
+            {% set navLinks = navLinks|merge([{'route': 'app_favorites', 'label': 'Ma Liste'}]) %}
+        {% endif %}
+        {% set navLinks = navLinks|merge([{'route': 'app_filters', 'label': 'Filtres'}]) %}
+        <header class="header" id="header">
+            <div class="header-content">
+                <div class="header-left">
+                    <a href="{{ path('app_home') }}" class="logo">FloFlix</a>
+                    <button
+                        class="mobile-menu-toggle"
+                        type="button"
+                        aria-controls="mainNav"
+                        aria-expanded="false"
+                        onclick="toggleMobileNav(this)"
+                    >
+                        <span class="sr-only">Menu</span>
+                        <span class="mobile-menu-icon"></span>
+                    </button>
+                </div>
+
+                <nav class="main-nav" id="mainNav" aria-label="Navigation principale">
+                        <ul class="nav-links">
+                            {% for item in navLinks %}
+                                <li>
+                                <a
+                                    href="{{ path(item.route) }}"
+                                    class="{{ app.request and app.request.attributes.get('_route') == item.route ? 'active' : '' }}"
+                                >
+                                    {{ item.label }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    <div class="mobile-user-area">
+                        {% if app.user %}
+                            <div class="mobile-user-info">
+                                <button class="mobile-account-btn" type="button" onclick="toggleMobileAccountMenu(this)">
+                                    Mon compte
+                                </button>
+                                <div class="mobile-user-dropdown" id="mobileUserMenu" data-visible="false">
+                                    <a href="{{ path('app_logout') }}" class="mobile-logout">Déconnexion</a>
+                                </div>
+                            </div>
+                        {% else %}
+                            <a href="{{ path('app_login') }}" class="mobile-login">Connexion</a>
+                        {% endif %}
+                    </div>
+                </nav>
+
+                <div class="header-actions">
+                    <div class="search-container">
+                        <input
+                            type="text"
+                            class="search-input"
+                            id="searchInput"
+                            placeholder="Rechercher des films, séries..."
+                            autocomplete="off"
+                        >
+                        <div class="search-results" id="searchResults" style="display: none;"></div>
+                    </div>
+
+                    {% if app.user %}
+                        <div class="user-menu-wrapper">
+                            <button onclick="toggleUserMenu()" class="user-menu-button">
+                                Mon compte
+                            </button>
+                            <div id="userMenu" class="user-menu-dropdown">
+                                <a href="{{ path('app_logout') }}" class="user-menu-link">
+                                    Déconnexion
+                                </a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{{ path('app_login') }}" class="login-link">
+                            Connexion
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+    {% endblock %}
+
+    {% block body %}{% endblock %}
+
+    <script>
+        // Header scroll effect
+        window.addEventListener('scroll', function() {
+            const header = document.getElementById('header');
+            if (window.scrollY > 50) {
+                if (header) {
+                    header.classList.add('scrolled');
+                }
+            } else {
+                if (header) {
+                    header.classList.remove('scrolled');
+                }
+            }
+        });
+
+        // Search functionality
+        let searchTimeout;
+        const searchInput = document.getElementById('searchInput');
+        const searchResults = document.getElementById('searchResults');
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function(e) {
+                const query = e.target.value.trim();
+
+                clearTimeout(searchTimeout);
+
+                if (query.length < 2) {
+                    searchResults.style.display = 'none';
+                    return;
+                }
+
+                searchTimeout = setTimeout(() => {
+                    fetch(`{{ path('app_search_api') }}?q=${encodeURIComponent(query)}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            displaySearchResults(data.results);
+                        })
+                        .catch(error => {
+                            console.error('Search error:', error);
+                        });
+                }, 300);
+            });
+
+            // Close search results when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                    searchResults.style.display = 'none';
+                }
+            });
+        }
+
+        function displaySearchResults(results) {
+            if (results.length === 0) {
+                searchResults.innerHTML = '<div style="padding: 20px; text-align: center;">Aucun résultat trouvé</div>';
+                searchResults.style.display = 'block';
+                return;
+            }
+
+            const html = results.map(item => {
+                const url = item.mediaType === 'movie'
+                    ? `{{ path('app_movie_details', {id: '__ID__'}) }}`.replace('__ID__', item.id)
+                    : `{{ path('app_tv_details', {id: '__ID__'}) }}`.replace('__ID__', item.id);
+
+                return `
+                    <a href="${url}" class="search-result-item">
+                        <img src="${item.poster}" alt="${item.title}" class="search-result-poster" onerror="this.src='https://via.placeholder.com/50x75?text=Pas+d%27image'">
+                        <div class="search-result-info">
+                            <h4>${item.title} ${item.year ? `(${item.year})` : ''}</h4>
+                            <p>${item.mediaType === 'movie' ? 'Film' : 'Série'} • ⭐ ${item.rating}</p>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+
+            searchResults.innerHTML = html;
+            searchResults.style.display = 'block';
+        }
+
+        // User menu toggle
+        function toggleUserMenu() {
+            const menu = document.getElementById('userMenu');
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Close user menu when clicking outside
+        document.addEventListener('click', function(e) {
+            const userMenu = document.getElementById('userMenu');
+            if (userMenu && !e.target.closest('[onclick="toggleUserMenu()"]') && !userMenu.contains(e.target)) {
+                userMenu.style.display = 'none';
+            }
+        });
+
+        function toggleMobileNav(button) {
+            const header = document.getElementById('header');
+            if (!header) {
+                return;
+            }
+
+            header.classList.toggle('nav-open');
+
+            if (button) {
+                const expanded = header.classList.contains('nav-open');
+                button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            }
+
+            if (!header.classList.contains('nav-open')) {
+                document.querySelectorAll('#mainNav a').forEach(link => {
+                    link.removeEventListener('click', closeNav);
+                });
+                return;
+            }
+
+            document.querySelectorAll('#mainNav a').forEach(link => {
+                link.addEventListener('click', closeNav);
+            });
+
+            function closeNav() {
+                header.classList.remove('nav-open');
+                if (button) {
+                    button.setAttribute('aria-expanded', 'false');
+                }
+                document.querySelectorAll('#mainNav a').forEach(link => {
+                    link.removeEventListener('click', closeNav);
+                });
+            }
+        }
+
+        function toggleMobileAccountMenu(button) {
+            const menu = document.getElementById('mobileUserMenu');
+            if (!menu) {
+                return;
+            }
+
+            const isVisible = menu.dataset.visible === 'true';
+            menu.style.display = isVisible ? 'none' : 'block';
+            menu.dataset.visible = isVisible ? 'false' : 'true';
+
+            if (button) {
+                button.setAttribute('aria-expanded', menu.dataset.visible);
+            }
+        }
+
+        // Toggle favorite from hover card
+        function toggleFavoriteHover(mediaType, itemId, button) {
+            if (!button) return;
+            
+            // Toggle visual state
+            const isFavorited = button.textContent.includes('❤') && button.style.color === 'var(--netflix-red)';
+            button.textContent = isFavorited ? '🤍' : '❤';
+            button.style.color = isFavorited ? 'var(--netflix-white)' : 'var(--netflix-red)';
+            
+            // Here you would make an AJAX call to add/remove favorite
+            // For now, just visual feedback
+            console.log(`${isFavorited ? 'Removed' : 'Added'} favorite: ${mediaType} ${itemId}`);
+        }
+
+        // Global Ad Blocker - DÉSACTIVÉ pour permettre à Frembed de fonctionner
+        // Les popups seront bloquées par uBlock Origin si installé
+        // (function() {
+        //     // Bloqueur désactivé - permet à Frembed de fonctionner
+        // })();
+
+        // Page Loader - COMPLETELY DISABLED for navigation
+        // Loader causes issues with back button and scroll
+        // Always ensure scroll is enabled and loader is hidden
+        (function() {
+            function ensureScrollEnabled() {
+                if (document.body) {
+                    document.body.style.overflow = '';
+                    document.body.style.overflowY = 'auto';
+                    document.body.style.overflowX = 'hidden';
+                }
+                if (document.documentElement) {
+                    document.documentElement.style.overflow = '';
+                    document.documentElement.style.overflowY = 'auto';
+                    document.documentElement.style.overflowX = 'hidden';
+                }
+            }
+
+            function hideLoaderAlways() {
+                const loader = document.getElementById('pageLoader');
+                if (loader) {
+                    loader.style.display = 'none';
+                }
+                ensureScrollEnabled();
+            }
+
+            // Hide loader immediately on page load
+            hideLoaderAlways();
+
+            // Hide loader when DOM is ready
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', hideLoaderAlways);
+            } else {
+                hideLoaderAlways();
+            }
+
+            // Hide loader when page is fully loaded
+            window.addEventListener('load', hideLoaderAlways);
+
+            // Hide loader on popstate (back/forward navigation)
+            window.addEventListener('popstate', hideLoaderAlways);
+
+            // Hide loader on beforeunload
+            window.addEventListener('beforeunload', hideLoaderAlways);
+
+            // Force hide loader after 100ms (safety net)
+            setTimeout(hideLoaderAlways, 100);
+
+            // Continuously ensure scroll is enabled
+            setInterval(ensureScrollEnabled, 500);
+        })();
+
+        // Netflix-style splash screen animation
+        // Show splash only once per session (like Netflix)
+        (function() {
+            function initSplashScreen() {
+                const splashScreen = document.getElementById('splashScreen');
+                const body = document.body;
+                
+                if (!splashScreen) {
+                    body.classList.add('loaded');
+                    return;
+                }
+                
+                // Check if animation has already been shown in this session
+                const animationShown = sessionStorage.getItem('floflix-animation-shown');
+                
+                if (animationShown === 'true') {
+                    // Animation already shown, hide immediately and show content
+                    splashScreen.style.display = 'none';
+                    body.classList.add('loaded');
+                    body.style.overflow = ''; // Ensure scroll is enabled
+                    return;
+                }
+                
+                // First visit - show animation
+                // Mark animation as shown immediately
+                sessionStorage.setItem('floflix-animation-shown', 'true');
+                
+                // Wait a bit then fade out
+                setTimeout(function() {
+                    splashScreen.classList.add('fade-out');
+                    body.classList.add('loaded');
+                    setTimeout(function() {
+                        splashScreen.style.display = 'none';
+                        // Ensure body is scrollable
+                        body.style.overflow = '';
+                    }, 1000); // Match fade-out duration
+                }, 2000); // Show logo for 2 seconds
+            }
+            
+            // Run immediately if DOM is ready, otherwise wait
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initSplashScreen);
+            } else {
+                initSplashScreen();
+            }
+        })();
+
+        // Page Loader - Show on navigation
+        (function() {
+            let loaderStartTime = 0;
+            const MIN_DISPLAY_TIME = 600; // Minimum 600ms
+
+            // Show loader on link clicks
+            document.addEventListener('click', function(e) {
+                const link = e.target.closest('a');
+                if (!link || !link.href) return;
+
+                try {
+                    const url = new URL(link.href);
+                    const currentUrl = new URL(window.location.href);
+
+                    // Only show for same-domain navigation
+                    if (url.hostname === currentUrl.hostname &&
+                        !link.href.startsWith('javascript:') &&
+                        !link.href.includes('#') &&
+                        !link.href.includes('logout')) {
+
+                        const pageLoader = document.getElementById('pageLoader');
+                        if (pageLoader) {
+                            loaderStartTime = Date.now();
+                            pageLoader.style.display = 'flex';
+                            pageLoader.style.visibility = 'visible';
+                            pageLoader.style.opacity = '1';
+                        }
+                    }
+                } catch (e) {
+                    // Invalid URL, ignore
+                }
+            }, true);
+
+            // Hide loader when new page loads (with minimum display time)
+            window.addEventListener('load', function() {
+                const pageLoader = document.getElementById('pageLoader');
+                if (!pageLoader) return;
+
+                const elapsed = Date.now() - loaderStartTime;
+                const remaining = Math.max(0, MIN_DISPLAY_TIME - elapsed);
+
+                setTimeout(function() {
+                    pageLoader.style.opacity = '0';
+                    setTimeout(function() {
+                        pageLoader.style.display = 'none';
+                    }, 300);
+                }, remaining);
+            });
+
+            // Also hide on pageshow (back/forward buttons)
+            window.addEventListener('pageshow', function() {
+                const pageLoader = document.getElementById('pageLoader');
+                if (pageLoader) {
+                    setTimeout(function() {
+                        pageLoader.style.display = 'none';
+                    }, 100);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

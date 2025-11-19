@@ -1,0 +1,136 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ movie.title }} - FloFlix{% endblock %}
+
+{% block body %}
+    {# Banner #}
+    <div class="detail-banner" style="background-image: url('https://image.tmdb.org/t/p/original{{ movie.backdrop_path }}');">
+        <button onclick="window.history.back()" class="detail-back-btn" title="Retour">
+            ← Retour
+        </button>
+        <div class="detail-content">
+            <h1 class="detail-title">{{ movie.title }}</h1>
+
+            <div class="detail-meta">
+                <span class="detail-rating">⭐ {{ movie.vote_average|number_format(1) }}</span>
+                <span>{{ movie.release_date|date('Y') }}</span>
+                <span>{{ movie.runtime }} min</span>
+            </div>
+
+            <p class="detail-overview">{{ movie.overview }}</p>
+
+            <div class="hero-buttons">
+                <a href="{{ path('app_play_movie', {id: movie.id}) }}" class="btn btn-primary">
+                    ▶ Regarder maintenant
+                </a>
+                {% if app.user %}
+                    <button onclick="toggleFavorite('movie', {{ movie.id }})" id="favoriteBtn" class="btn btn-secondary" style="min-width: 50px;">
+                        <span id="favoriteIcon">❤</span>
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# Details #}
+    <div class="detail-info">
+        {# Genres #}
+        {% if movie.genres is not empty %}
+            <div class="detail-section">
+                <h3>Genres</h3>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    {% for genre in movie.genres %}
+                        <span style="padding: 5px 15px; background: var(--netflix-gray); border-radius: 20px; font-size: 14px;">
+                            {{ genre.name }}
+                        </span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        {# Cast #}
+        {% if cast is not empty %}
+            <div class="detail-section">
+                <h3>Distribution</h3>
+                <div class="cast-list">
+                    {% for actor in cast %}
+                        <div class="cast-item">
+                            {% if actor.profile_path %}
+                                <img
+                                    src="https://image.tmdb.org/t/p/w200{{ actor.profile_path }}"
+                                    alt="{{ actor.name }}"
+                                    class="cast-photo"
+                                >
+                            {% else %}
+                                <div class="cast-photo" style="background: var(--netflix-gray); display: flex; align-items: center; justify-content: center;">
+                                    👤
+                                </div>
+                            {% endif %}
+                            <div class="cast-name">{{ actor.name }}</div>
+                            <div class="cast-character">{{ actor.character }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        {# Similar Movies #}
+        {% if similar is not empty %}
+            <div class="detail-section">
+                <h3>Films similaires</h3>
+                <div class="row-posters">
+                    {% for item in similar %}
+                        <a href="{{ path('app_movie_details', {id: item.id}) }}">
+                            <img
+                                src="https://image.tmdb.org/t/p/w500{{ item.poster_path }}"
+                                alt="{{ item.title }}"
+                                class="row-poster"
+                                onerror="this.src='https://via.placeholder.com/200x300?text=Pas+d%27image'"
+                            >
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <script>
+        // Check if movie is in favorites
+        {% if app.user %}
+            fetch('{{ path('api_favorite_check') }}?mediaType=movie&tmdbId={{ movie.id }}')
+                .then(response => response.json())
+                .then(data => {
+                    updateFavoriteButton(data.isFavorite);
+                });
+        {% endif %}
+
+        function toggleFavorite(mediaType, tmdbId) {
+            fetch('{{ path('api_favorite_toggle') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ mediaType, tmdbId })
+            })
+            .then(response => response.json())
+            .then(data => {
+                updateFavoriteButton(data.isFavorite);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+
+        function updateFavoriteButton(isFavorite) {
+            const icon = document.getElementById('favoriteIcon');
+            const btn = document.getElementById('favoriteBtn');
+            if (isFavorite) {
+                icon.textContent = '❤️';
+                btn.style.background = 'var(--netflix-red)';
+            } else {
+                icon.textContent = '🤍';
+                btn.style.background = 'rgba(109, 109, 110, 0.7)';
+            }
+        }
+    </script>
+{% endblock %}

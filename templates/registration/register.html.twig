@@ -1,0 +1,78 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inscription - FloFlix{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block body %}
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(to bottom, rgba(0,0,0,0.8), rgba(0,0,0,0.8)), url('https://assets.nflxext.com/ffe/siteui/vlv3/9d3533b2-0e2b-40b2-95e0-ecd7979cc88b/a3873901-5b7c-46eb-b9fa-12fea5197bd3/FR-fr-20210125-popsignuptwoweeks-perspective_alpha_website_large.jpg'); background-size: cover; background-position: center;">
+    <div style="background: rgba(0,0,0,0.75); padding: 60px 68px 40px; border-radius: 4px; max-width: 450px; width: 100%;">
+        <h1 style="color: white; font-size: 32px; font-weight: 700; margin-bottom: 28px;">Inscription</h1>
+
+        {% if error %}
+            <div style="background: #e87c03; color: white; padding: 15px; border-radius: 4px; margin-bottom: 16px;">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <form method="post">
+            <div style="margin-bottom: 16px;">
+                <input
+                    type="email"
+                    name="email"
+                    id="email"
+                    placeholder="Email"
+                    required
+                    style="width: 100%; padding: 16px; background: #333; border: none; border-radius: 4px; color: white; font-size: 16px;"
+                >
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <input
+                    type="password"
+                    name="password"
+                    id="password"
+                    placeholder="Mot de passe (min. 6 caractères)"
+                    required
+                    minlength="6"
+                    style="width: 100%; padding: 16px; background: #333; border: none; border-radius: 4px; color: white; font-size: 16px;"
+                >
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <input
+                    type="password"
+                    name="password_confirm"
+                    id="password_confirm"
+                    placeholder="Confirmer le mot de passe"
+                    required
+                    minlength="6"
+                    style="width: 100%; padding: 16px; background: #333; border: none; border-radius: 4px; color: white; font-size: 16px;"
+                >
+            </div>
+
+            <button
+                type="submit"
+                style="width: 100%; padding: 16px; background: #e50914; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 24px; transition: background 0.3s;"
+                onmouseover="this.style.background='#f40612'"
+                onmouseout="this.style.background='#e50914'"
+            >
+                S'inscrire
+            </button>
+        </form>
+
+        <div style="margin-top: 16px; color: #737373; font-size: 13px; text-align: center;">
+            Vous avez déjà un compte ?
+            <a href="{{ path('app_login') }}" style="color: white; text-decoration: none;">
+                Connectez-vous
+            </a>
+        </div>
+
+        <div style="margin-top: 24px; text-align: center;">
+            <a href="{{ path('app_home') }}" style="color: #737373; text-decoration: none; font-size: 13px;">
+                ← Retour à l'accueil
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

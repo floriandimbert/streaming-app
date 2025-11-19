@@ -1,0 +1,88 @@
+{% extends 'base.html.twig' %}
+{% import 'macros/poster.html.twig' as posterMacro %}
+
+{% block title %}Films - FloFlix{% endblock %}
+
+{% block body %}
+    {# Hero Banner #}
+    {% if hero %}
+        <div class="hero" style="background-image: url('https://image.tmdb.org/t/p/original{{ hero.backdrop_path }}');">
+            <div class="hero-content">
+                <h1 class="hero-title">{{ hero.title }}</h1>
+                <p class="hero-overview">
+                    {{ hero.overview|length > 200 ? hero.overview|slice(0, 200) ~ '...' : hero.overview }}
+                </p>
+                <div class="hero-buttons">
+                    <a href="{{ path('app_play_movie', {id: hero.id}) }}" class="btn btn-primary">
+                        ▶ Lecture
+                    </a>
+                    <a href="{{ path('app_movie_details', {id: hero.id}) }}" class="btn btn-secondary">
+                        ℹ Plus d'infos
+                    </a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Trending Movies #}
+    {% if trending is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films en tendance</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in trending %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Popular Movies #}
+    {% if popular is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films populaires</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in popular %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Top Rated Movies #}
+    {% if topRated is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films les mieux notés</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in topRated %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    <script>
+        function scrollRow(button, direction) {
+            const container = button.parentElement;
+            const rowPosters = container.querySelector('.row-posters');
+            const scrollAmount = rowPosters.clientWidth * 0.8;
+            if (direction === 'left') {
+                rowPosters.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+            } else {
+                rowPosters.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+            }
+        }
+    </script>
+{% endblock %}
+

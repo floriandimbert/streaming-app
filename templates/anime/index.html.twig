@@ -1,0 +1,98 @@
+{% extends 'base.html.twig' %}
+{% import 'macros/poster.html.twig' as posterMacro %}
+
+{% block title %}Animé - FloFlix{% endblock %}
+
+{% block body %}
+    {# Hero Banner #}
+    {% if hero %}
+        <div class="hero" style="background-image: url('https://image.tmdb.org/t/p/original{{ hero.backdrop_path }}');">
+            <div class="hero-content">
+                <h1 class="hero-title">{{ hero.title ?? hero.name }}</h1>
+                <p class="hero-overview">
+                    {{ hero.overview|length > 200 ? hero.overview|slice(0, 200) ~ '...' : hero.overview }}
+                </p>
+                <div class="hero-buttons">
+                    {% if hero.title is defined %}
+                        <a href="{{ path('app_play_movie', {id: hero.id}) }}" class="btn btn-primary">
+                            ▶ Lecture
+                        </a>
+                        <a href="{{ path('app_movie_details', {id: hero.id}) }}" class="btn btn-secondary">
+                            ℹ Plus d'infos
+                        </a>
+                    {% else %}
+                        <a href="{{ path('app_play_episode', {tvId: hero.id, season: 1, episode: 1}) }}" class="btn btn-primary">
+                            ▶ Lecture
+                        </a>
+                        <a href="{{ path('app_tv_details', {id: hero.id}) }}" class="btn btn-secondary">
+                            ℹ Plus d'infos
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Anime Movies #}
+    {% if animeMovies is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films d'animation</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in animeMovies %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Anime TV Shows #}
+    {% if animeTVShows is not empty %}
+        <div class="row">
+            <h2 class="row-title">Séries d'animation</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for show in animeTVShows %}
+                        {{ posterMacro.hoverCard(show, 'tv') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Top Rated Anime #}
+    {% if topRated is not empty %}
+        <div class="row">
+            <h2 class="row-title">Animés les mieux notés</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for item in topRated %}
+                        {% set mediaType = item.title is defined ? 'movie' : 'tv' %}
+                        {{ posterMacro.hoverCard(item, mediaType) }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    <script>
+        function scrollRow(button, direction) {
+            const container = button.parentElement;
+            const rowPosters = container.querySelector('.row-posters');
+            const scrollAmount = rowPosters.clientWidth * 0.8;
+            if (direction === 'left') {
+                rowPosters.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+            } else {
+                rowPosters.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+            }
+        }
+    </script>
+{% endblock %}
+

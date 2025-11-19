@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+{% import 'macros/poster.html.twig' as posterMacro %}
+
+{% block title %}Ma Liste - FloFlix{% endblock %}
+
+{% block body %}
+    <div class="favorites-page" style="padding: 120px 4% 60px 4%;">
+        <h1 style="font-size: 2.5rem; margin-bottom: 30px; font-weight: 700;">Ma Liste</h1>
+
+        {% if favorites is empty %}
+            <div style="text-align: center; padding: 100px 20px;">
+                <h2 style="font-size: 1.5rem; color: var(--netflix-light-gray); margin-bottom: 20px;">
+                    Votre liste est vide
+                </h2>
+                <p style="color: var(--netflix-light-gray); margin-bottom: 30px;">
+                    Ajoutez des films et séries en cliquant sur le bouton ❤️
+                </p>
+                <a href="{{ path('app_home') }}" class="btn btn-primary" style="display: inline-block;">
+                    Découvrir du contenu
+                </a>
+            </div>
+        {% else %}
+            <div class="favorites-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px; align-content: flex-start;">
+                {% for favorite in favorites %}
+                    {{ posterMacro.hoverCard(favorite.item, favorite.mediaType) }}
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

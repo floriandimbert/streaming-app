@@ -1,0 +1,304 @@
+{% extends 'base.html.twig' %}
+{% import 'macros/poster.html.twig' as posterMacro %}
+
+{% block title %}FloFlix - Accueil{% endblock %}
+
+{% block body %}
+    {# Hero Banner #}
+    {% if hero %}
+        <div class="hero" style="background-image: url('{{ app.user.tmdbService is defined ? app.user.tmdbService.getBackdropUrl(hero.backdrop_path) : 'https://image.tmdb.org/t/p/original' ~ hero.backdrop_path }}');">
+            <div class="hero-content">
+                <h1 class="hero-title">{{ hero.title ?? hero.name }}</h1>
+                <p class="hero-overview">
+                    {{ hero.overview|length > 200 ? hero.overview|slice(0, 200) ~ '...' : hero.overview }}
+                </p>
+                <div class="hero-buttons">
+                    {% if hero.media_type == 'movie' or hero.title is defined %}
+                        <a href="{{ path('app_play_movie', {id: hero.id}) }}" class="btn btn-primary">
+                            ▶ Lecture
+                        </a>
+                        <a href="{{ path('app_movie_details', {id: hero.id}) }}" class="btn btn-secondary">
+                            ℹ Plus d'infos
+                        </a>
+                    {% else %}
+                        <a href="{{ path('app_play_episode', {tvId: hero.id, season: 1, episode: 1}) }}" class="btn btn-primary">
+                            ▶ Lecture
+                        </a>
+                        <a href="{{ path('app_tv_details', {id: hero.id}) }}" class="btn btn-secondary">
+                            ℹ Plus d'infos
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Continue Watching #}
+    {% if continueWatching is not empty %}
+        <div class="row">
+            <h2 class="row-title">Continuer à regarder</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for item in continueWatching %}
+                        {% set title = item.mediaType == 'movie' ? item.item.title : item.item.name %}
+                        {% set posterUrl = 'https://image.tmdb.org/t/p/w500' ~ item.item.poster_path %}
+
+                        {% if item.mediaType == 'movie' %}
+                            {% set playUrl = path('app_play_movie', {id: item.item.id}) %}
+                            {% set detailsUrl = path('app_movie_details', {id: item.item.id}) %}
+                        {% else %}
+                            {% set playUrl = path('app_play_episode', {tvId: item.item.id, season: item.seasonNumber, episode: item.episodeNumber}) %}
+                            {% set detailsUrl = path('app_tv_details', {id: item.item.id}) %}
+                        {% endif %}
+
+                        <div class="poster-container continue-watching-item">
+                            <a href="{{ playUrl }}" class="poster-link">
+                                <img
+                                    src="{{ posterUrl }}"
+                                    alt="{{ title }}"
+                                    class="row-poster"
+                                    onerror="this.src='https://via.placeholder.com/200x300?text=Pas+d%27image'"
+                                >
+                                <div class="continue-watching-overlay">
+                                    <div class="continue-watching-progress">
+                                        <div class="continue-watching-bar" style="width: {{ item.progressPercentage }}%"></div>
+                                    </div>
+                                    <div class="continue-watching-info">
+                                        {% if item.mediaType == 'tv' %}
+                                            <span>S{{ item.seasonNumber }}E{{ item.episodeNumber }}</span>
+                                        {% endif %}
+                                        <span>{{ item.progressPercentage }}%</span>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Trending #}
+    {% if trending is not empty %}
+        <div class="row">
+            <h2 class="row-title">Tendances actuelles</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for item in trending %}
+                        {% set mediaType = item.media_type == 'movie' or item.title is defined ? 'movie' : 'tv' %}
+                        {{ posterMacro.hoverCard(item, mediaType) }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Popular Movies #}
+    {% if popularMovies is not empty %}
+        <div class="row" id="movies">
+            <h2 class="row-title">Films populaires</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in popularMovies %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Top Rated Movies #}
+    {% if topRatedMovies is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films les mieux notés</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in topRatedMovies %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Popular TV Shows #}
+    {% if popularTVShows is not empty %}
+        <div class="row" id="series">
+            <h2 class="row-title">Séries populaires</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for show in popularTVShows %}
+                        {{ posterMacro.hoverCard(show, 'tv') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Top Rated TV Shows #}
+    {% if topRatedTVShows is not empty %}
+        <div class="row">
+            <h2 class="row-title">Séries les mieux notées</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for show in topRatedTVShows %}
+                        {{ posterMacro.hoverCard(show, 'tv') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Anime Movies #}
+    {% if animeMovies is not empty %}
+        <div class="row">
+            <h2 class="row-title">Films d'animation</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for movie in animeMovies %}
+                        {{ posterMacro.hoverCard(movie, 'movie') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Anime TV Shows #}
+    {% if animeTVShows is not empty %}
+        <div class="row">
+            <h2 class="row-title">Séries d'animation</h2>
+            <div class="row-container">
+                <button class="row-nav-btn left" onclick="scrollRow(this, 'left')">‹</button>
+                <div class="row-posters">
+                    {% for show in animeTVShows %}
+                        {{ posterMacro.hoverCard(show, 'tv') }}
+                    {% endfor %}
+                </div>
+                <button class="row-nav-btn right" onclick="scrollRow(this, 'right')">›</button>
+            </div>
+        </div>
+    {% endif %}
+
+    <script>
+        function scrollRow(button, direction) {
+            const container = button.parentElement;
+            const rowPosters = container.querySelector('.row-posters');
+            if (!rowPosters) {
+                return;
+            }
+            const scrollAmount = rowPosters.clientWidth * 0.8; // Scroll 80% of visible width
+
+            if (direction === 'left') {
+                rowPosters.scrollBy({
+                    left: -scrollAmount,
+                    behavior: 'smooth'
+                });
+            } else {
+                rowPosters.scrollBy({
+                    left: scrollAmount,
+                    behavior: 'smooth'
+                });
+            }
+
+            setTimeout(() => {
+                updateRowNavButtons(container);
+            }, 350);
+        }
+
+        function updateRowNavButtons(container) {
+            if (!container) {
+                return;
+            }
+
+            const rowPosters = container.querySelector('.row-posters');
+            const leftBtn = container.querySelector('.row-nav-btn.left');
+            const rightBtn = container.querySelector('.row-nav-btn.right');
+
+            if (!rowPosters) {
+                return;
+            }
+
+            const maxScrollLeft = rowPosters.scrollWidth - rowPosters.clientWidth;
+            const canScrollLeft = rowPosters.scrollLeft > 5;
+            const canScrollRight = rowPosters.scrollLeft < maxScrollLeft - 5;
+
+            if (leftBtn) {
+                leftBtn.classList.toggle('is-hidden', !canScrollLeft);
+            }
+
+            if (rightBtn) {
+                rightBtn.classList.toggle('is-hidden', !canScrollRight);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const rowContainers = Array.from(document.querySelectorAll('.row-container'));
+
+            if (!rowContainers.length) {
+                return;
+            }
+
+            const updateAllRowButtons = () => {
+                rowContainers.forEach(updateRowNavButtons);
+            };
+
+            rowContainers.forEach(container => {
+                const rowPosters = container.querySelector('.row-posters');
+                if (!rowPosters) {
+                    return;
+                }
+
+                rowPosters.addEventListener('scroll', () => updateRowNavButtons(container));
+            });
+
+            updateAllRowButtons();
+            window.addEventListener('resize', updateAllRowButtons);
+        });
+
+        {% if app.user %}
+        // Load progress for all visible posters
+        document.addEventListener('DOMContentLoaded', function() {
+            const posterContainers = document.querySelectorAll('.poster-container[data-media-type][data-tmdb-id]');
+
+            posterContainers.forEach(container => {
+                const mediaType = container.dataset.mediaType;
+                const tmdbId = container.dataset.tmdbId;
+
+                // Fetch progress for this item
+                fetch(`{{ path('api_progress_get') }}?mediaType=${mediaType}&tmdbId=${tmdbId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.progressPercentage && data.progressPercentage > 0) {
+                            const progressBar = container.querySelector('.progress-bar');
+                            if (progressBar) {
+                                progressBar.style.width = data.progressPercentage + '%';
+                                // Always show progress bar if there's progress
+                                const progressContainer = container.querySelector('.progress-bar-container');
+                                if (progressContainer) {
+                                    progressContainer.style.opacity = '1';
+                                }
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        // Silent fail - no progress for this item
+                    });
+            });
+        });
+        {% endif %}
+    </script>
+{% endblock %}

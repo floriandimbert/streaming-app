@@ -1,0 +1,61 @@
+{% macro hoverCard(item, mediaType) %}
+    {% set posterUrl = 'https://image.tmdb.org/t/p/w500' ~ item.poster_path %}
+    {% set backdropUrl = 'https://image.tmdb.org/t/p/w780' ~ (item.backdrop_path ?? item.poster_path) %}
+    {% set title = mediaType == 'movie' ? item.title : item.name %}
+    {% set date = mediaType == 'movie' ? (item.release_date|date('Y')) : (item.first_air_date|date('Y')) %}
+    {% set detailsUrl = mediaType == 'movie' ? path('app_movie_details', {id: item.id}) : path('app_tv_details', {id: item.id}) %}
+    {% set playUrl = mediaType == 'movie' ? path('app_play_movie', {id: item.id}) : path('app_play_episode', {tvId: item.id, season: 1, episode: 1}) %}
+    {% set overview = item.overview|length > 100 ? item.overview|slice(0, 100) ~ '...' : item.overview %}
+
+    <div class="poster-container" data-media-type="{{ mediaType }}" data-tmdb-id="{{ item.id }}">
+        <a href="{{ detailsUrl }}" class="poster-link">
+            <img
+                src="{{ item.poster_path ? posterUrl : 'https://via.placeholder.com/200x300?text=Pas+d%27image' }}"
+                alt="{{ title }}"
+                class="row-poster"
+            >
+            {% if app.user %}
+                <div class="progress-bar-container">
+                    <div class="progress-bar"></div>
+                </div>
+            {% endif %}
+        </a>
+
+        <div class="hover-card">
+            <img
+                src="{{ backdropUrl }}"
+                alt="{{ title }}"
+                class="hover-card-image"
+                onerror="this.src='{{ posterUrl }}'"
+            >
+            <div class="hover-card-content">
+                <h3 class="hover-card-title">{{ title }}</h3>
+                <div class="hover-card-meta">
+                    <span class="hover-card-rating">⭐ {{ item.vote_average|number_format(1) }}</span>
+                    <span>{{ date }}</span>
+                </div>
+                {% if overview %}
+                    <p class="hover-card-overview">{{ overview }}</p>
+                {% endif %}
+                <div class="hover-card-buttons">
+                    <a href="{{ playUrl }}" class="hover-card-btn hover-card-btn-primary" onclick="event.stopPropagation();">
+                        ▶ Lecture
+                    </a>
+                    <a href="{{ detailsUrl }}" class="hover-card-btn hover-card-btn-secondary" onclick="event.stopPropagation();">
+                        ℹ Infos
+                    </a>
+                    {% if app.user %}
+                        <button 
+                            class="hover-card-btn hover-card-btn-icon" 
+                            onclick="event.stopPropagation(); toggleFavoriteHover('{{ mediaType }}', {{ item.id }}, this);"
+                            title="Ajouter aux favoris"
+                        >
+                            ❤
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+

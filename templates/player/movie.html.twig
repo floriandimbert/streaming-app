@@ -1,0 +1,186 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Lecture : {{ movie.title }} - FloFlix{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block body %}
+    <div class="player-container">
+        <button class="player-back" onclick="(function(){const l=document.getElementById('pageLoader');if(l)l.style.display='none';if(document.body){document.body.style.overflowY='auto';document.body.style.overflowX='hidden';}if(document.documentElement){document.documentElement.style.overflowY='auto';document.documentElement.style.overflowX='hidden';}})();setTimeout(function(){window.history.back();},50);">← Retour</button>
+
+        {# Overlay invisible - ne bloque rien, juste pour éviter les clics accidentels #}
+        <div id="iframe-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999; pointer-events: none;"></div>
+
+        {# Player iframe - Source par défaut (première source VF détectée ou première source) #}
+        {% set vfSource = sources|filter(s => s.vf_detected is defined and s.vf_detected == true)|first %}
+        {% set defaultSource = vfSource ?? sources[0] ?? null %}
+        <iframe
+            class="player-iframe"
+            id="video-iframe"
+            src="{{ defaultSource ? defaultSource.url : '#' }}"
+            allowfullscreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+
+
+        {# Sources VF (générées via API - VF détectée en premier) #}
+        <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 95%;">
+            {% set vfSource = sources|filter(s => s.vf_detected is defined and s.vf_detected == true)|first %}
+            {% for source in sources %}
+                {% set isVf = source.vf_detected is defined and source.vf_detected == true %}
+                {% set isActive = (vfSource and source.id == vfSource.id) or (not vfSource and loop.first) %}
+                <button 
+                    id="source-{{ source.id }}" 
+                    onclick="switchSource('{{ source.id }}')" 
+                    class="source-btn btn {{ isActive ? 'btn-primary active' : 'btn-secondary' }}" 
+                    style="padding: 5px 10px; font-size: 0.75rem;{{ isVf ? ' border: 2px solid #28a745;' : '' }}"
+                    data-url="{{ source.url }}"
+                    title="{% if isVf %}🇫🇷 VF détectée{% else %}Langue inconnue{% endif %}"
+                >
+                    {{ source.name }}{% if isVf %} 🇫🇷{% endif %}{% if isActive %} ⭐{% endif %}
+                </button>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        const tmdbId = {{ tmdbId }};
+        const movieRuntime = {{ movie.runtime ?? 120 }}; // in minutes
+        let watchStartTime = Date.now();
+        let totalWatchSeconds = 0;
+
+        // Sources disponibles (depuis l'API - déjà triées par VF détectée)
+        const sources = {{ sources|json_encode|raw }};
+        
+        // Trouver la première source avec VF détectée
+        const vfSource = sources.find(s => s.vf_detected === true);
+        const defaultSource = vfSource || sources[0];
+        let currentSource = defaultSource?.id || 'vidsrcto';
+
+        // Si une source VF a été détectée et qu'elle n'est pas déjà chargée, l'afficher directement
+        window.addEventListener('DOMContentLoaded', function() {
+            const iframe = document.querySelector('.player-iframe');
+            if (vfSource && iframe && iframe.src !== vfSource.url) {
+                // La source VF est déjà chargée via Twig, mais on peut vérifier et mettre à jour le bouton
+                setTimeout(function() {
+                    const vfBtn = document.getElementById('source-' + vfSource.id);
+                    if (vfBtn) {
+                        // Retirer active de tous les boutons
+                        document.querySelectorAll('.source-btn').forEach(btn => {
+                            btn.classList.remove('active', 'btn-primary');
+                            btn.classList.add('btn-secondary');
+                        });
+                        // Activer le bouton VF
+                        vfBtn.classList.remove('btn-secondary');
+                        vfBtn.classList.add('active', 'btn-primary');
+                    }
+                }, 100);
+            }
+            
+            // Essayer de forcer la langue française dans le lecteur après chargement
+            if (iframe) {
+                iframe.addEventListener('load', function() {
+                    // Attendre un peu que le lecteur soit chargé
+                    setTimeout(function() {
+                        try {
+                            // Essayer d'accéder au contenu de l'iframe (peut échouer à cause de CORS)
+                            const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+                            if (iframeDoc) {
+                                // Chercher les éléments de sélection de langue dans le lecteur
+                                const langButtons = iframeDoc.querySelectorAll('[data-lang="fr"], [data-language="fr"], button[aria-label*="French"], button[aria-label*="Français"]');
+                                if (langButtons.length > 0) {
+                                    langButtons[0].click();
+                                }
+                            }
+                        } catch (e) {
+                            // CORS bloque l'accès, c'est normal
+                            console.log('Impossible d\'accéder au contenu de l\'iframe (CORS)');
+                        }
+                    }, 2000);
+                });
+            }
+        });
+
+        function switchSource(sourceId) {
+            const iframe = document.querySelector('.player-iframe');
+            if (!iframe) return;
+            
+            // Trouver la source correspondante
+            const source = sources.find(s => s.id === sourceId);
+            if (!source) {
+                console.error('Source non trouvée:', sourceId);
+                return;
+            }
+            
+            // Mettre à jour les classes CSS pour afficher la source active
+            const sourceBtns = document.querySelectorAll('.source-btn');
+            if (sourceBtns && sourceBtns.length > 0) {
+                sourceBtns.forEach(btn => {
+                    if (btn) {
+                        btn.classList.remove('active', 'btn-primary');
+                        btn.classList.add('btn-secondary');
+                    }
+                });
+            }
+            
+            const activeBtn = document.getElementById('source-' + sourceId);
+            if (activeBtn) {
+                activeBtn.classList.remove('btn-secondary');
+                activeBtn.classList.add('active', 'btn-primary');
+            }
+
+            // Changer la source de l'iframe
+            iframe.src = source.url;
+            currentSource = sourceId;
+            watchStartTime = Date.now();
+        }
+
+        // Vérifier le chargement de l'iframe
+        window.addEventListener('load', function() {
+            const iframe = document.querySelector('.player-iframe');
+            if (iframe) {
+                iframe.addEventListener('load', function() {
+                    console.log('Iframe source chargée');
+                });
+            }
+        });
+
+        {% if app.user %}
+        // Load saved progress
+        fetch('{{ path('api_progress_get') }}?mediaType=movie&tmdbId=' + tmdbId)
+            .then(response => response.json())
+            .then(data => {
+                totalWatchSeconds = data.progressSeconds || 0;
+            });
+
+        // Save progress every 30 seconds
+        setInterval(saveProgress, 30000);
+
+        // Save when leaving page
+        window.addEventListener('beforeunload', saveProgress);
+
+        function saveProgress() {
+            const currentWatchSeconds = Math.floor((Date.now() - watchStartTime) / 1000);
+            totalWatchSeconds += currentWatchSeconds;
+            watchStartTime = Date.now();
+
+            const totalSeconds = movieRuntime * 60;
+
+            fetch('{{ path('api_progress_save') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    mediaType: 'movie',
+                    tmdbId: tmdbId,
+                    progressSeconds: Math.min(totalWatchSeconds, totalSeconds),
+                    totalSeconds: totalSeconds
+                }),
+                keepalive: true // Important for beforeunload
+            });
+        }
+        {% endif %}
+    </script>
+{% endblock %}

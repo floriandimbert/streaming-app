@@ -1,0 +1,141 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Filtres et recherche avancée - FloFlix{% endblock %}
+
+{% block body %}
+<div style="padding: 100px 4% 40px;">
+    <h1 style="font-size: 2.5rem; margin-bottom: 30px;">Filtres et recherche avancée</h1>
+
+    <form method="get" action="{{ path('app_filters') }}" id="filterForm" style="background: var(--netflix-dark-gray); padding: 30px; border-radius: 8px; margin-bottom: 30px;">
+        {# Preserve current page when changing filters #}
+        <input type="hidden" name="page" value="1">
+        {# Media Type Selector #}
+        <div style="margin-bottom: 20px;">
+            <label style="display: block; margin-bottom: 10px; font-size: 1.1rem; font-weight: 600;">Type de contenu</label>
+            <div style="display: flex; gap: 15px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="radio" name="type" value="movie" {{ mediaType == 'movie' ? 'checked' : '' }} onchange="document.getElementById('filterForm').submit()">
+                    <span>Films</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="radio" name="type" value="tv" {{ mediaType == 'tv' ? 'checked' : '' }} onchange="document.getElementById('filterForm').submit()">
+                    <span>Séries TV</span>
+                </label>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+            {# Genre Filter #}
+            <div>
+                <label style="display: block; margin-bottom: 10px; font-weight: 600;">Genre</label>
+                <select name="genre" style="width: 100%; padding: 12px; background: var(--netflix-gray); color: white; border: 1px solid var(--netflix-light-gray); border-radius: 4px; font-size: 14px;">
+                    <option value="0">Tous les genres</option>
+                    {% for genre in (mediaType == 'movie' ? movieGenres : tvGenres) %}
+                        <option value="{{ genre.id }}" {{ selectedGenre == genre.id ? 'selected' : '' }}>{{ genre.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            {# Year Filter #}
+            <div>
+                <label style="display: block; margin-bottom: 10px; font-weight: 600;">Année</label>
+                <input type="number" name="year" value="{{ selectedYear ?: '' }}" min="1900" max="{{ 'now'|date('Y') }}" placeholder="Ex: 2020" style="width: 100%; padding: 12px; background: var(--netflix-gray); color: white; border: 1px solid var(--netflix-light-gray); border-radius: 4px; font-size: 14px;">
+            </div>
+
+            {# Rating Filter #}
+            <div>
+                <label style="display: block; margin-bottom: 10px; font-weight: 600;">Note minimum</label>
+                <select name="rating" style="width: 100%; padding: 12px; background: var(--netflix-gray); color: white; border: 1px solid var(--netflix-light-gray); border-radius: 4px; font-size: 14px;">
+                    <option value="">Toutes les notes</option>
+                    <option value="7" {{ selectedRating == '7' ? 'selected' : '' }}>7+ ⭐</option>
+                    <option value="8" {{ selectedRating == '8' ? 'selected' : '' }}>8+ ⭐</option>
+                    <option value="9" {{ selectedRating == '9' ? 'selected' : '' }}>9+ ⭐</option>
+                </select>
+            </div>
+
+            {# Sort By #}
+            <div>
+                <label style="display: block; margin-bottom: 10px; font-weight: 600;">Trier par</label>
+                <select name="sort" style="width: 100%; padding: 12px; background: var(--netflix-gray); color: white; border: 1px solid var(--netflix-light-gray); border-radius: 4px; font-size: 14px;">
+                    <option value="popularity.desc" {{ selectedSort == 'popularity.desc' ? 'selected' : '' }}>Popularité</option>
+                    <option value="vote_average.desc" {{ selectedSort == 'vote_average.desc' ? 'selected' : '' }}>Mieux notés</option>
+                    <option value="release_date.desc" {{ selectedSort == 'release_date.desc' ? 'selected' : '' }}>Plus récents</option>
+                    <option value="release_date.asc" {{ selectedSort == 'release_date.asc' ? 'selected' : '' }}>Plus anciens</option>
+                    <option value="title.asc" {{ selectedSort == 'title.asc' ? 'selected' : '' }}>Titre (A-Z)</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="submit" name="apply" value="1" style="margin-top: 25px; padding: 12px 30px; background: var(--netflix-red); color: white; border: none; border-radius: 4px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.3s;" onmouseover="this.style.background='#f40612'" onmouseout="this.style.background='var(--netflix-red)'">
+            Appliquer les filtres
+        </button>
+    </form>
+
+    {# Results #}
+    {% if results is not empty %}
+        <div style="margin-top: 30px;">
+            <h2 style="font-size: 1.5rem; margin-bottom: 20px;">
+                Résultats ({{ totalResults }} {{ totalResults > 1 ? 'résultats' : 'résultat' }})
+            </h2>
+            <div class="filters-results-grid">
+                {% for item in results %}
+                    {% set posterUrl = 'https://image.tmdb.org/t/p/w500' ~ item.poster_path %}
+                    {% set detailsUrl = mediaType == 'movie' ? path('app_movie_details', {id: item.id}) : path('app_tv_details', {id: item.id}) %}
+                    {% set title = mediaType == 'movie' ? item.title : item.name %}
+                    {% set date = mediaType == 'movie' ? (item.release_date|date('Y')) : (item.first_air_date|date('Y')) %}
+
+                    <a href="{{ detailsUrl }}" style="text-decoration: none; color: white;">
+                        <div style="background: var(--netflix-dark-gray); border-radius: 8px; overflow: hidden; transition: transform 0.3s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                            <img
+                                src="{{ item.poster_path ? posterUrl : 'https://via.placeholder.com/200x300?text=Pas+d%27image' }}"
+                                alt="{{ title }}"
+                                style="width: 100%; height: 300px; object-fit: cover;"
+                            >
+                            <div style="padding: 15px;">
+                                <h3 style="font-size: 1rem; margin-bottom: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ title }}</h3>
+                                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; color: var(--netflix-light-gray);">
+                                    <span>⭐ {{ item.vote_average|number_format(1) }}</span>
+                                    <span>{{ date }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+            
+            {# Pagination #}
+            {% if totalPages > 1 %}
+                <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 40px; padding: 20px;">
+                    {% if currentPage > 1 %}
+                        <a href="{{ path('app_filters', {type: mediaType, genre: selectedGenre, year: selectedYear, rating: selectedRating, sort: selectedSort, apply: 1, page: currentPage - 1}) }}" 
+                           style="padding: 10px 20px; background: var(--netflix-gray); color: white; text-decoration: none; border-radius: 4px; transition: background 0.3s;"
+                           onmouseover="this.style.background='var(--netflix-light-gray)'"
+                           onmouseout="this.style.background='var(--netflix-gray)'">
+                            ← Précédent
+                        </a>
+                    {% endif %}
+                    
+                    <span style="color: var(--netflix-light-gray); padding: 0 20px;">
+                        Page {{ currentPage }} sur {{ totalPages }}
+                    </span>
+                    
+                    {% if currentPage < totalPages %}
+                        <a href="{{ path('app_filters', {type: mediaType, genre: selectedGenre, year: selectedYear, rating: selectedRating, sort: selectedSort, apply: 1, page: currentPage + 1}) }}" 
+                           style="padding: 10px 20px; background: var(--netflix-red); color: white; text-decoration: none; border-radius: 4px; transition: background 0.3s;"
+                           onmouseover="this.style.background='#f40612'"
+                           onmouseout="this.style.background='var(--netflix-red)'">
+                            Suivant →
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    {% elseif hasApplied %}
+        <div style="text-align: center; padding: 60px 20px; background: var(--netflix-dark-gray); border-radius: 8px; margin-top: 30px;">
+            <p style="font-size: 1.2rem; color: var(--netflix-light-gray);">Aucun résultat trouvé avec ces critères.</p>
+            <p style="margin-top: 10px; color: var(--netflix-light-gray);">Essayez de modifier vos filtres.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
